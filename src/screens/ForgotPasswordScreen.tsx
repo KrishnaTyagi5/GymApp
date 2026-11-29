@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../navigation/AppNavigator';
+import {RootStackParamList} from '../types/navigationTypes';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
@@ -24,28 +24,51 @@ type Props = NativeStackScreenProps<
 const ForgotPasswordScreen = ({ navigation }: Props) => {
   const [email, setEmail] = useState('');
 
-  const handleSendResetLink = () => {
-    const cleanEmail = email.trim();
+  const handleSendResetLink = async () => {
+  const cleanEmail = email.trim();
 
-    if (!cleanEmail) {
-      Alert.alert(
-        'Missing Email',
-        'Please enter your registered email address.',
-      );
-      return;
-    }
-
-    // TODO: Send the email to the Express backend.
-    // The backend should verify the request and trigger a secure
-    // password-reset email using the chosen authentication service.
-    // Example with Firebase: sendPasswordResetEmail(auth, cleanEmail).
-    // Do not put private service credentials in the mobile app.
-
+  if (!cleanEmail) {
     Alert.alert(
-      'Reset Email Not Connected',
-      'Your email has passed the basic check. Email reset functionality will be added with the backend.',
+      'Missing Email',
+      'Please enter your registered email address.',
     );
-  };
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      'https://gymweb-api.onrender.com/api/user/forgot-password',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: cleanEmail,
+        }),
+      },
+    );
+
+    const data = await response.json();
+
+    if (response.ok) {
+      Alert.alert(
+        'Success',
+        data.message || 'Password reset instructions have been sent to your email.',
+      );
+    } else {
+      Alert.alert(
+        'Error',
+        data.message || 'Unable to process your request.',
+      );
+    }
+  } catch (error) {
+    Alert.alert(
+      'Network Error',
+      'Unable to connect to the server. Please try again.',
+    );
+  }
+};
 
   return (
     <KeyboardAvoidingView

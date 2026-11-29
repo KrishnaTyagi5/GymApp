@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Your friends will provide this URL later.
-export const BASE_URL = 'YOUR_BACKEND_BASE_URL';
+export const BASE_URL = 'https://gymweb-api.onrender.com';
 
 const api = axios.create({
   baseURL: BASE_URL,

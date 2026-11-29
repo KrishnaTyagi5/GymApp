@@ -69,7 +69,7 @@ function UserRegistrationScreen({navigation}: Props) {
       setLoading(true);
 
       const response = await fetch(
-        'http://10.32.232.25:3000/api/user/register',
+        'https://gymweb-api.onrender.com/api/user/register',
         {
           method: 'POST',
           headers: {

@@ -33,7 +33,7 @@ function UserLoginScreen({navigation}: Props) {
       setLoading(true);
 
       const response = await fetch(
-        'http://10.32.232.25:3000/api/user/login',
+        'https://gymweb-api.onrender.com/api/user/login',
         {
           method: 'POST',
           headers: {

@@ -3,15 +3,15 @@ import React, {useState} from 'react';
 import {
   Alert,
   Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+
+import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+import {Eye, EyeOff} from 'lucide-react-native';
 
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../types/navigationTypes';
@@ -27,6 +27,10 @@ function UserRegistrationScreen({navigation}: Props) {
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
@@ -35,7 +39,8 @@ function UserRegistrationScreen({navigation}: Props) {
       !lastName.trim() ||
       !email.trim() ||
       !mobile.trim() ||
-      !password.trim()
+      !password ||
+      !confirmPassword
     ) {
       Alert.alert('Missing Details', 'Please fill in all the fields.');
       return;
@@ -61,6 +66,15 @@ function UserRegistrationScreen({navigation}: Props) {
       Alert.alert(
         'Weak Password',
         'Password must contain at least 6 characters.',
+      );
+      return;
+    }
+
+    // Validate confirm password
+    if (password !== confirmPassword) {
+      Alert.alert(
+        'Password Mismatch',
+        'Password and Confirm Password do not match.',
       );
       return;
     }
@@ -108,8 +122,8 @@ function UserRegistrationScreen({navigation}: Props) {
         data.message || 'Your account has been created successfully.',
         [
           {
-            text: 'Go to Login',
-            onPress: () => navigation.replace('UserLogin'),
+            text: 'Continue',
+            onPress: () => navigation.replace('UserDashboard'),
           },
         ],
       );
@@ -124,95 +138,153 @@ function UserRegistrationScreen({navigation}: Props) {
   };
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled">
+      contentContainerStyle={styles.scrollContainer}
+      enableOnAndroid={true}
+      enableAutomaticScroll={true}
+      extraScrollHeight={35}
+      keyboardOpeningTime={250}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}>
 
-        <View style={styles.formContainer}>
-          <Image
-            source={require('../assets/fitness logo.jpg')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+      <View style={styles.formContainer}>
+        <Image
+          source={require('../assets/fitness logo.jpg')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
 
-          <Text style={styles.heading}>Create Account</Text>
+        <Text style={styles.heading}>Create Account</Text>
 
-          <Text style={styles.subtitle}>
-            Join Fitness Club
-          </Text>
+        <Text style={styles.subtitle}>
+          Join Fitness Club
+        </Text>
 
+        <TextInput
+          style={styles.input}
+          placeholder="First Name"
+          placeholderTextColor="#A6B09F"
+          value={firstName}
+          onChangeText={setFirstName}
+          autoCapitalize="words"
+          autoCorrect={false}
+          returnKeyType="next"
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Last Name"
+          placeholderTextColor="#A6B09F"
+          value={lastName}
+          onChangeText={setLastName}
+          autoCapitalize="words"
+          autoCorrect={false}
+          returnKeyType="next"
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Email Address"
+          placeholderTextColor="#A6B09F"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="next"
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Mobile Number"
+          placeholderTextColor="#A6B09F"
+          value={mobile}
+          onChangeText={setMobile}
+          keyboardType="phone-pad"
+          maxLength={10}
+          returnKeyType="next"
+        />
+
+        {/* Password field */}
+        <View style={styles.passwordContainer}>
           <TextInput
-            style={styles.input}
-            placeholder="First Name"
-            placeholderTextColor="#A6B09F"
-            value={firstName}
-            onChangeText={setFirstName}
-            autoCapitalize="words"
-          />
-
-          <TextInput
-            style={styles.input}
-            placeholder="Last Name"
-            placeholderTextColor="#A6B09F"
-            value={lastName}
-            onChangeText={setLastName}
-            autoCapitalize="words"
-          />
-
-          <TextInput
-            style={styles.input}
-            placeholder="Email Address"
-            placeholderTextColor="#A6B09F"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-
-          <TextInput
-            style={styles.input}
-            placeholder="Mobile Number"
-            placeholderTextColor="#A6B09F"
-            value={mobile}
-            onChangeText={setMobile}
-            keyboardType="phone-pad"
-            maxLength={10}
-          />
-
-          <TextInput
-            style={styles.input}
+            style={styles.passwordInput}
             placeholder="Password"
             placeholderTextColor="#A6B09F"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="next"
           />
 
           <TouchableOpacity
-            style={styles.registerButton}
-            onPress={handleRegister}
-            disabled={loading}>
-            <Text style={styles.registerButtonText}>
-              {loading ? 'Registering...' : 'Register'}
-            </Text>
+            style={styles.eyeButton}
+            onPress={() => setShowPassword(!showPassword)}
+            activeOpacity={0.7}>
+            {showPassword ? (
+              <EyeOff size={22} color="#B7F34B" />
+            ) : (
+              <Eye size={22} color="#B7F34B" />
+            )}
           </TouchableOpacity>
-
-          <View style={styles.loginContainer}>
-            <Text style={styles.normalText}>
-              Already have an account?{' '}
-            </Text>
-
-            <TouchableOpacity
-              onPress={() => navigation.navigate('UserLogin')}>
-              <Text style={styles.loginText}>Login</Text>
-            </TouchableOpacity>
-          </View>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+
+        {/* Confirm Password field */}
+        <View style={styles.passwordContainer}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Confirm Password"
+            placeholderTextColor="#A6B09F"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry={!showConfirmPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="done"
+            onSubmitEditing={handleRegister}
+          />
+
+          <TouchableOpacity
+            style={styles.eyeButton}
+            onPress={() =>
+              setShowConfirmPassword(!showConfirmPassword)
+            }
+            activeOpacity={0.7}>
+            {showConfirmPassword ? (
+              <EyeOff size={22} color="#B7F34B" />
+            ) : (
+              <Eye size={22} color="#B7F34B" />
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity
+          style={[
+            styles.registerButton,
+            loading && styles.disabledButton,
+          ]}
+          onPress={handleRegister}
+          disabled={loading}>
+          <Text style={styles.registerButtonText}>
+            {loading ? 'Registering...' : 'Register'}
+          </Text>
+        </TouchableOpacity>
+
+        <View style={styles.loginContainer}>
+          <Text style={styles.normalText}>
+            Already have an account?{' '}
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('UserLogin')}>
+            <Text style={styles.loginText}>Login</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </KeyboardAwareScrollView>
   );
 }
 
@@ -263,12 +335,35 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 13,
   },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#263329',
+    borderWidth: 1,
+    borderColor: '#43533D',
+    borderRadius: 10,
+    marginBottom: 13,
+  },
+  passwordInput: {
+    flex: 1,
+    color: '#FFFFFF',
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    fontSize: 15,
+  },
+  eyeButton: {
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+  },
   registerButton: {
     backgroundColor: '#B7F34B',
     paddingVertical: 15,
     borderRadius: 10,
     alignItems: 'center',
     marginTop: 8,
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   registerButtonText: {
     color: '#111813',

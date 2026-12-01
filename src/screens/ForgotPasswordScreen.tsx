@@ -113,13 +113,12 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
             onPress={handleSendResetLink}
             activeOpacity={0.8}
           >
-            <Text style={styles.sendButtonText}>Send Reset Link</Text>
+            <Text style={styles.sendButtonText}>Send Temporary Password</Text>
           </TouchableOpacity>
 
           <View style={styles.noticeCard}>
             <Text style={styles.noticeText}>
-              NOTE - A secure password reset link will be sent to your registered
-              email address. Please check your inbox and spam folder.
+              NOTE - A secure password reset email containing a temporary password will be sent to your registered email address. Please check your inbox and spam folder.
             </Text>
           </View>
         </View>

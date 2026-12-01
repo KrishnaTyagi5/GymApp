@@ -15,15 +15,24 @@ export type RootStackParamList = {
   // Membership
   Membership: undefined;
   MembershipHistory: undefined;
-Payment: {
-  planId: string;
-  planName: string;
-  durationInMonths: number;
-  amount: number;
-};
 
-  // Attendance
+  Payment: {
+    planId: string;
+    planName: string;
+    durationInMonths: number;
+    amount: number;
+  };
+
+  // Payment History
+  PaymentHistory: undefined;
+
+  // Existing Attendance
   Attendance: undefined;
+
+  // Trainers and Reviews
+  Trainers: undefined;
+  Reviews: undefined;
+  AddReview: undefined;
 
   // Announcements
   Announcements: undefined;
@@ -36,4 +45,5 @@ Payment: {
 
   // Profile
   UserProfile: undefined;
+  UploadProfileImage: undefined;
 };

@@ -17,8 +17,16 @@ import MembershipScreen from '../screens/membership/MembershipScreen';
 import MembershipHistoryScreen from '../screens/membership/MembershipHistoryScreen';
 import PaymentScreen from '../screens/membership/PaymentScreen';
 
-// Attendance screens
+// Payment History screen
+import PaymentHistoryScreen from '../screens/PaymentHistoryScreen';
+
+// Existing Attendance screen
 import AttendanceScreen from '../screens/attendence/AttendenceScreen';
+
+// Trainers and Reviews screens
+import TrainersScreen from '../screens/TrainersScreen';
+import ReviewsScreen from '../screens/ReviewsScreen';
+import AddReviewScreen from '../screens/AddReviewScreen';
 
 // Announcement screens
 import AnnouncementsScreen from '../screens/announcements/AnnouncementScreen';
@@ -27,8 +35,9 @@ import AnnouncementDetailsScreen from '../screens/announcements/AnnouncementDeta
 // Gym timings screen
 import GymTimingsScreen from '../screens/timings/GymTimingScreen';
 
-// Profile screen
+// Profile screens
 import UserProfileScreen from '../screens/profile/UserProfileScreen';
+import UploadProfileImageScreen from '../screens/profile/UploadProfileImageScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -41,7 +50,6 @@ const AppNavigator = () => {
         contentStyle: {backgroundColor: '#111813'},
         animation: 'slide_from_right',
       }}>
-
       {/* Authentication */}
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="UserLogin" component={UserLoginScreen} />
@@ -69,8 +77,19 @@ const AppNavigator = () => {
       />
       <Stack.Screen name="Payment" component={PaymentScreen} />
 
-      {/* Attendance */}
+      {/* Payment History */}
+      <Stack.Screen
+        name="PaymentHistory"
+        component={PaymentHistoryScreen}
+      />
+
+      {/* Existing Attendance */}
       <Stack.Screen name="Attendance" component={AttendanceScreen} />
+
+      {/* Trainers and Reviews */}
+      <Stack.Screen name="Trainers" component={TrainersScreen} />
+      <Stack.Screen name="Reviews" component={ReviewsScreen} />
+      <Stack.Screen name="AddReview" component={AddReviewScreen} />
 
       {/* Announcements */}
       <Stack.Screen
@@ -87,7 +106,10 @@ const AppNavigator = () => {
 
       {/* Profile */}
       <Stack.Screen name="UserProfile" component={UserProfileScreen} />
-
+      <Stack.Screen
+        name="UploadProfileImage"
+        component={UploadProfileImageScreen}
+      />
     </Stack.Navigator>
   );
 };

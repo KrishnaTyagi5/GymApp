@@ -18,7 +18,6 @@ import {RootStackParamList} from '../../types/navigationTypes';
 import {
   getUserProfile,
   updateUserProfile,
-  changeUserPassword,
   logoutUser,
 } from '../../services/profileService';
 
@@ -58,15 +57,13 @@ const UserProfileScreen = ({navigation}: Props) => {
       setLoading(true);
 
       const response = await getUserProfile();
-
-      // Supports either a direct profile object or an object containing "user".
       const user = response?.user ?? response;
 
       setProfile({
         firstName: user?.firstName ?? '',
         lastName: user?.lastName ?? '',
         email: user?.email ?? '',
-        phone: user?.phone ?? '',
+        phone: user?.phone ?? user?.mobileNo ?? '',
       });
     } catch (error) {
       Alert.alert(
@@ -83,22 +80,23 @@ const UserProfileScreen = ({navigation}: Props) => {
   }, []);
 
   const handleSaveProfile = async () => {
-    if (!profile.firstName.trim() || !profile.email.trim()) {
-      Alert.alert('Missing Information', 'First name and email are required.');
+    if (!profile.firstName.trim()) {
+      Alert.alert('Missing Information', 'First name is required.');
       return;
     }
 
     try {
       setSaving(true);
 
+      // Email is intentionally excluded because it cannot be changed.
       await updateUserProfile({
         firstName: profile.firstName.trim(),
         lastName: profile.lastName.trim(),
-        email: profile.email.trim(),
         phone: profile.phone.trim(),
       });
 
       setEditing(false);
+
       Alert.alert('Success', 'Your profile has been updated.');
     } catch (error) {
       Alert.alert('Update Failed', 'Unable to update your profile.');
@@ -108,32 +106,31 @@ const UserProfileScreen = ({navigation}: Props) => {
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await logoutUser();
-            } catch (error) {
-              // Continue to the Welcome screen even if the logout API fails.
-            } finally {
-              navigation.reset({
-                index: 0,
-                routes: [{name: 'Welcome'}],
-              });
-            }
-          },
+    Alert.alert('Logout', 'Are you sure you want to logout?', [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Logout',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await logoutUser();
+          } catch (error) {
+            // Continue to Welcome even if the logout API fails.
+          } finally {
+            navigation.reset({
+              index: 0,
+              routes: [{name: 'Welcome'}],
+            });
+          }
         },
-      ],
-    );
+      },
+    ]);
   };
 
-  const updateField = (field: keyof ProfileData, value: string) => {
+  const updateField = (
+    field: 'firstName' | 'lastName' | 'phone',
+    value: string,
+  ) => {
     setProfile(previous => ({
       ...previous,
       [field]: value,
@@ -142,12 +139,13 @@ const UserProfileScreen = ({navigation}: Props) => {
 
   const renderProfileField = (
     label: string,
-    field: keyof ProfileData,
+    field: 'firstName' | 'lastName' | 'phone',
     placeholder: string,
-    keyboardType: 'default' | 'email-address' | 'phone-pad' = 'default',
+    keyboardType: 'default' | 'phone-pad' = 'default',
   ) => (
     <View style={styles.fieldContainer}>
       <Text style={styles.fieldLabel}>{label}</Text>
+
       <TextInput
         style={[styles.input, !editing && styles.readOnlyInput]}
         value={profile[field]}
@@ -156,7 +154,7 @@ const UserProfileScreen = ({navigation}: Props) => {
         placeholderTextColor={COLORS.muted}
         keyboardType={keyboardType}
         editable={editing}
-        autoCapitalize={keyboardType === 'email-address' ? 'none' : 'words'}
+        autoCapitalize="words"
       />
     </View>
   );
@@ -178,7 +176,7 @@ const UserProfileScreen = ({navigation}: Props) => {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-
+        {/* Header */}
         <View style={styles.header}>
           <Pressable onPress={() => navigation.goBack()}>
             <Text style={styles.backText}>‹ Back</Text>
@@ -188,19 +186,24 @@ const UserProfileScreen = ({navigation}: Props) => {
           <View style={styles.headerSpacer} />
         </View>
 
+        {/* Profile Heading */}
         <View style={styles.profileHeading}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>
-              {profile.firstName ? profile.firstName.charAt(0).toUpperCase() : 'U'}
+              {profile.firstName
+                ? profile.firstName.charAt(0).toUpperCase()
+                : 'U'}
             </Text>
           </View>
 
           <Text style={styles.userName}>
             {profile.firstName} {profile.lastName}
           </Text>
+
           <Text style={styles.userEmail}>{profile.email}</Text>
         </View>
 
+        {/* Personal Information */}
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionTitle}>Personal Information</Text>
@@ -208,8 +211,8 @@ const UserProfileScreen = ({navigation}: Props) => {
             <Pressable
               onPress={() => {
                 if (editing) {
-                  loadProfile();
                   setEditing(false);
+                  loadProfile();
                 } else {
                   setEditing(true);
                 }
@@ -220,23 +223,66 @@ const UserProfileScreen = ({navigation}: Props) => {
             </Pressable>
           </View>
 
-          {renderProfileField('First Name', 'firstName', 'Enter first name')}
-          {renderProfileField('Last Name', 'lastName', 'Enter last name')}
-          {renderProfileField('Email Address', 'email', 'Enter email address', 'email-address')}
-          {renderProfileField('Phone Number', 'phone', 'Enter phone number', 'phone-pad')}
+          {renderProfileField(
+            'First Name',
+            'firstName',
+            'Enter first name',
+          )}
+
+          {renderProfileField(
+            'Last Name',
+            'lastName',
+            'Enter last name',
+          )}
+
+          {/* Registered Email - Always Read Only */}
+          <View style={styles.fieldContainer}>
+            <Text style={styles.fieldLabel}>Email Address</Text>
+
+            <View style={[styles.input, styles.emailContainer]}>
+              <Text
+                style={[
+                  styles.emailText,
+                  !profile.email && styles.emailPlaceholder,
+                ]}>
+                {profile.email || 'Email not available'}
+              </Text>
+
+              <Text style={styles.lockIcon}>🔒</Text>
+            </View>
+
+            <Text style={styles.emailHint}>
+              Your registered email address cannot be changed.
+            </Text>
+          </View>
+
+          {renderProfileField(
+            'Phone Number',
+            'phone',
+            'Enter phone number',
+            'phone-pad',
+          )}
 
           {editing && (
             <Pressable
-              style={styles.primaryButton}
+              style={[
+                styles.primaryButton,
+                saving && styles.disabledButton,
+              ]}
               onPress={handleSaveProfile}
               disabled={saving}>
-              <Text style={styles.primaryButtonText}>
-                {saving ? 'Saving...' : 'Save Changes'}
-              </Text>
+              {saving ? (
+                <ActivityIndicator color={COLORS.background} />
+              ) : (
+                <Text style={styles.primaryButtonText}>
+                  Save Changes
+                </Text>
+              )}
             </Pressable>
           )}
         </View>
 
+        {/* Logout */}
         <Pressable style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutText}>Logout</Text>
         </Pressable>
@@ -252,43 +298,52 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+
   scrollContent: {
     padding: 20,
     paddingBottom: 40,
   },
+
   loadingContainer: {
     flex: 1,
     backgroundColor: COLORS.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   loadingText: {
     color: COLORS.muted,
     marginTop: 12,
   },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 28,
   },
+
   backText: {
     color: COLORS.lime,
     fontSize: 16,
     fontWeight: '600',
   },
+
   headerTitle: {
     color: COLORS.white,
     fontSize: 21,
     fontWeight: 'bold',
   },
+
   headerSpacer: {
     width: 45,
   },
+
   profileHeading: {
     alignItems: 'center',
     marginBottom: 28,
   },
+
   avatar: {
     width: 82,
     height: 82,
@@ -298,21 +353,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
+
   avatarText: {
     color: COLORS.background,
     fontSize: 34,
     fontWeight: 'bold',
   },
+
   userName: {
     color: COLORS.white,
     fontSize: 22,
     fontWeight: 'bold',
   },
+
   userEmail: {
     color: COLORS.muted,
     fontSize: 14,
     marginTop: 5,
   },
+
   section: {
     backgroundColor: COLORS.card,
     borderRadius: 18,
@@ -321,31 +380,36 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+
   sectionHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 18,
   },
+
   sectionTitle: {
     color: COLORS.white,
     fontSize: 18,
     fontWeight: 'bold',
-    marginBottom: 16,
   },
+
   actionText: {
     color: COLORS.lime,
     fontSize: 15,
     fontWeight: 'bold',
   },
+
   fieldContainer: {
     marginBottom: 15,
   },
+
   fieldLabel: {
     color: COLORS.muted,
     fontSize: 13,
     marginBottom: 7,
   },
+
   input: {
     minHeight: 49,
     borderWidth: 1,
@@ -357,9 +421,40 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 12,
   },
+
   readOnlyInput: {
     opacity: 0.8,
   },
+
+  emailContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+  },
+
+  emailText: {
+    color: COLORS.white,
+    fontSize: 15,
+    flex: 1,
+  },
+
+  emailPlaceholder: {
+    color: COLORS.muted,
+  },
+
+  lockIcon: {
+    fontSize: 15,
+    marginLeft: 10,
+  },
+
+  emailHint: {
+    color: COLORS.muted,
+    fontSize: 11,
+    marginTop: -5,
+    marginBottom: 12,
+  },
+
   primaryButton: {
     minHeight: 49,
     backgroundColor: COLORS.lime,
@@ -368,32 +463,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 8,
   },
+
   primaryButtonText: {
     color: COLORS.background,
     fontSize: 15,
     fontWeight: 'bold',
   },
-  secondaryButton: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: COLORS.lime,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
+
+  disabledButton: {
+    opacity: 0.7,
   },
-  secondaryButtonText: {
-    color: COLORS.lime,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  cancelButton: {
-    alignItems: 'center',
-    padding: 13,
-  },
-  cancelButtonText: {
-    color: COLORS.muted,
-    fontSize: 14,
-  },
+
   logoutButton: {
     minHeight: 50,
     borderWidth: 1,
@@ -403,11 +483,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 5,
   },
+
   logoutText: {
     color: COLORS.danger,
     fontSize: 16,
     fontWeight: 'bold',
   },
+
   footerText: {
     color: COLORS.muted,
     textAlign: 'center',

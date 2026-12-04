@@ -1,5 +1,5 @@
 
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import {ArrowLeft, Dumbbell, UserRound} from 'lucide-react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {RootStackParamList} from '../types/navigationTypes';
+import {getAllTrainers} from '../services/trainerService';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Trainers'>;
 
@@ -36,13 +37,71 @@ const COLORS = {
 
 const TrainersScreen = ({navigation}: Props) => {
   const [trainers, setTrainers] = useState<Trainer[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadTrainers = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await getAllTrainers();
+
+      const trainerList = Array.isArray(response)
+        ? response
+        : response?.trainers ??
+          response?.data?.trainers ??
+          response?.data ??
+          [];
+
+      if (!Array.isArray(trainerList)) {
+        throw new Error('Invalid trainers response');
+      }
+
+      const formattedTrainers: Trainer[] = trainerList.map(
+        (trainer: any, index: number) => ({
+          id: String(trainer._id ?? trainer.id ?? index),
+          name:
+            trainer.name ??
+            trainer.fullName ??
+            (`${trainer.firstName ?? ''} ${trainer.lastName ?? ''}`.trim() ||
+              'Trainer'),
+          specialization:
+            trainer.specialization ??
+            trainer.speciality ??
+            'Not specified',
+          experience:
+            trainer.experience != null
+              ? String(trainer.experience)
+              : 'Not specified',
+          contact:
+            trainer.contact ??
+            trainer.phone ??
+            trainer.mobileNo ??
+            'Not available',
+        }),
+      );
+
+      setTrainers(formattedTrainers);
+    } catch (error: any) {
+      console.log(
+        'Get trainers error:',
+        error?.response?.data || error?.message || error,
+      );
+
+      setError(
+        error?.response?.data?.message ||
+          'Unable to load trainers. Please try again.',
+      );
+      setTrainers([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    // TODO: Connect the Get All Trainers API here.
-    // Expected data: an array of available trainers.
-    // Do not add sample trainers as real backend data.
-  }, []);
+    loadTrainers();
+  }, [loadTrainers]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -86,6 +145,18 @@ const TrainersScreen = ({navigation}: Props) => {
               color={COLORS.lime}
               style={styles.loader}
             />
+          ) : error ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyTitle}>Unable to Load Trainers</Text>
+
+              <Text style={styles.emptyDescription}>{error}</Text>
+
+              <Pressable
+                style={styles.retryButton}
+                onPress={loadTrainers}>
+                <Text style={styles.retryButtonText}>Try Again</Text>
+              </Pressable>
+            </View>
           ) : trainers.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
@@ -236,6 +307,18 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: 'center',
     marginTop: 8,
+  },
+  retryButton: {
+    backgroundColor: COLORS.lime,
+    paddingHorizontal: 25,
+    paddingVertical: 11,
+    borderRadius: 9,
+    marginTop: 18,
+  },
+  retryButtonText: {
+    color: COLORS.background,
+    fontSize: 13,
+    fontWeight: '800',
   },
   trainerCard: {
     flexDirection: 'row',

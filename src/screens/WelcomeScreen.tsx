@@ -77,18 +77,6 @@ const WelcomeScreen = ({navigation}: any) => {
               <Text style={styles.buttonText}>Get Started</Text>
             </Pressable>
 
-            {/* Temporary dashboard testing button */}
-            <Pressable
-              style={({pressed}) => [
-                styles.testButton,
-                pressed && styles.testButtonPressed,
-              ]}
-              onPress={() => navigation.navigate('UserDashboard')}
-              accessibilityRole="button"
-              accessibilityLabel="Test Dashboard">
-              <Text style={styles.testButtonText}>Test Dashboard</Text>
-            </Pressable>
-
             <Text style={styles.footer}>
               YOUR FITNESS JOURNEY STARTS HERE
             </Text>

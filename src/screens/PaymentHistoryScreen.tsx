@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Pressable,
   StatusBar,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -20,11 +21,22 @@ import {
 
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../types/navigationTypes';
+import {getMembershipHistory} from '../services/membershipService';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
   'PaymentHistory'
 >;
+
+type PaymentRecord = {
+  id?: string;
+  _id?: string;
+  planName?: string;
+  date?: string;
+  amount?: number;
+  method?: string;
+  status?: string;
+};
 
 const COLORS = {
   background: '#111813',
@@ -33,23 +45,89 @@ const COLORS = {
   white: '#FFFFFF',
   muted: '#A4AEA5',
   border: '#303B32',
+  red: '#FF7777',
 };
 
 const PaymentHistoryScreen = ({navigation}: Props) => {
+  const [paymentHistory, setPaymentHistory] = useState<PaymentRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  // Payment history will be fetched from the backend here
-  // Example future integration:
-  // const response = await getPaymentHistory();
+  const loadPaymentHistory = async () => {
+    try {
+      setIsLoading(true);
+      setError('');
 
-  const paymentHistory: any[] = [];
+      const response = await getMembershipHistory();
+
+      // Backend returns payment records inside response.data.
+      const records = response?.data;
+
+      if (!Array.isArray(records)) {
+        throw new Error('Invalid payment history response.');
+      }
+
+      setPaymentHistory(records);
+    } catch (err) {
+      console.log('Payment history error:', err);
+      setError('Unable to load payment history. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPaymentHistory();
+  }, []);
+
+  const formatAmount = (amount?: number) => {
+    if (amount === undefined || amount === null) {
+      return 'Not available';
+    }
+
+    return `₹${Number(amount).toLocaleString('en-IN')}`;
+  };
+
+  const formatDate = (date?: string) => {
+    if (!date) {
+      return 'Date not available';
+    }
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return date;
+    }
+
+    return parsedDate.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
+  const getStatusColor = (status?: string) => {
+    const normalizedStatus = status?.toLowerCase();
+
+    if (normalizedStatus === 'success' || normalizedStatus === 'completed') {
+      return COLORS.lime;
+    }
+
+    if (
+      normalizedStatus === 'failed' ||
+      normalizedStatus === 'cancelled'
+    ) {
+      return COLORS.red;
+    }
+
+    return COLORS.muted;
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" />
 
       <View style={styles.container}>
-
-        {/* Header */}
         <View style={styles.header}>
           <Pressable
             style={styles.backButton}
@@ -66,79 +144,95 @@ const PaymentHistoryScreen = ({navigation}: Props) => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}>
 
-          {/* Summary Card */}
           <View style={styles.summaryCard}>
             <View style={styles.summaryIcon}>
               <Wallet size={25} color={COLORS.lime} />
             </View>
 
-            <Text style={styles.summaryTitle}>
-              Your Payments
-            </Text>
+            <Text style={styles.summaryTitle}>Your Payments</Text>
 
             <Text style={styles.summaryDescription}>
               View your membership payment records and transaction details.
             </Text>
           </View>
 
-          {/* Payment Records */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               Transaction History
             </Text>
 
-            {paymentHistory.length === 0 ? (
+            {isLoading && (
+              <View style={styles.messageContainer}>
+                <ActivityIndicator size="large" color={COLORS.lime} />
+                <Text style={styles.messageText}>
+                  Loading payment history...
+                </Text>
+              </View>
+            )}
+
+            {!isLoading && error !== '' && (
               <View style={styles.emptyCard}>
-                <View style={styles.emptyIcon}>
-                  <CreditCard
-                    size={34}
-                    color={COLORS.lime}
-                  />
-                </View>
-
-                <Text style={styles.emptyTitle}>
-                  No Payment History
-                </Text>
-
-                <Text style={styles.emptyDescription}>
-                  You haven't made any membership payments yet. Your
-                  completed transactions will appear here.
-                </Text>
+                <Text style={styles.errorText}>{error}</Text>
 
                 <Pressable
-                  style={styles.membershipButton}
-                  onPress={() => navigation.navigate('Membership')}>
-                  <Text style={styles.membershipButtonText}>
-                    Explore Membership Plans
-                  </Text>
+                  style={styles.retryButton}
+                  onPress={loadPaymentHistory}>
+                  <Text style={styles.retryButtonText}>Try Again</Text>
                 </Pressable>
               </View>
-            ) : (
+            )}
+
+            {!isLoading &&
+              error === '' &&
+              paymentHistory.length === 0 && (
+                <View style={styles.emptyCard}>
+                  <View style={styles.emptyIcon}>
+                    <CreditCard size={34} color={COLORS.lime} />
+                  </View>
+
+                  <Text style={styles.emptyTitle}>
+                    No Payment History
+                  </Text>
+
+                  <Text style={styles.emptyDescription}>
+                    You haven't made any membership payments yet. Your
+                    completed transactions will appear here.
+                  </Text>
+
+                  <Pressable
+                    style={styles.membershipButton}
+                    onPress={() => navigation.navigate('Membership')}>
+                    <Text style={styles.membershipButtonText}>
+                      Explore Membership Plans
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+            {!isLoading &&
+              error === '' &&
               paymentHistory.map((payment, index) => (
                 <View
-                  key={payment.id || index}
+                  key={payment.id || payment._id || index}
                   style={styles.paymentCard}>
 
                   <View style={styles.paymentTopRow}>
                     <View style={styles.paymentIcon}>
-                      <CreditCard
-                        size={21}
-                        color={COLORS.lime}
-                      />
+                      <CreditCard size={21} color={COLORS.lime} />
                     </View>
 
                     <View style={styles.paymentInfo}>
                       <Text style={styles.planName}>
-                        {payment.planName}
+                        {payment.planName || 'Membership Payment'}
                       </Text>
 
                       <Text style={styles.paymentDate}>
-                        {payment.date}
+                        {formatDate(payment.date)}
                       </Text>
                     </View>
 
                     <Text style={styles.paymentAmount}>
-                      ₹{payment.amount}
+                      {formatAmount(payment.amount)}
                     </Text>
                   </View>
 
@@ -146,19 +240,21 @@ const PaymentHistoryScreen = ({navigation}: Props) => {
 
                   <View style={styles.paymentBottomRow}>
                     <Text style={styles.paymentMethod}>
-                      {payment.method}
+                      {payment.method || 'Payment method unavailable'}
                     </Text>
 
-                    <Text style={styles.paymentStatus}>
-                      {payment.status}
+                    <Text
+                      style={[
+                        styles.paymentStatus,
+                        {color: getStatusColor(payment.status)},
+                      ]}>
+                      {payment.status || 'Status unavailable'}
                     </Text>
                   </View>
                 </View>
-              ))
-            )}
+              ))}
           </View>
 
-          {/* Information */}
           <View style={styles.infoCard}>
             <Clock3 size={19} color={COLORS.lime} />
 
@@ -167,7 +263,6 @@ const PaymentHistoryScreen = ({navigation}: Props) => {
               membership transactions.
             </Text>
           </View>
-
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -179,12 +274,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
   },
-
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -192,7 +285,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 15,
   },
-
   backButton: {
     width: 42,
     height: 42,
@@ -203,22 +295,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   headerTitle: {
     color: COLORS.white,
     fontSize: 18,
     fontWeight: '800',
   },
-
   headerPlaceholder: {
     width: 42,
   },
-
   scrollContent: {
     paddingHorizontal: 18,
     paddingBottom: 30,
   },
-
   summaryCard: {
     backgroundColor: COLORS.card,
     borderRadius: 17,
@@ -227,7 +315,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     marginTop: 10,
   },
-
   summaryIcon: {
     width: 48,
     height: 48,
@@ -237,31 +324,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 15,
   },
-
   summaryTitle: {
     color: COLORS.white,
     fontSize: 20,
     fontWeight: '800',
   },
-
   summaryDescription: {
     color: COLORS.muted,
     fontSize: 13,
     lineHeight: 20,
     marginTop: 7,
   },
-
   section: {
     marginTop: 28,
   },
-
   sectionTitle: {
     color: COLORS.white,
     fontSize: 17,
     fontWeight: '800',
     marginBottom: 14,
   },
-
   emptyCard: {
     backgroundColor: COLORS.card,
     borderRadius: 17,
@@ -270,7 +352,6 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
   },
-
   emptyIcon: {
     width: 70,
     height: 70,
@@ -280,14 +361,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 17,
   },
-
   emptyTitle: {
     color: COLORS.white,
     fontSize: 17,
     fontWeight: '800',
     textAlign: 'center',
   },
-
   emptyDescription: {
     color: COLORS.muted,
     fontSize: 12,
@@ -295,7 +374,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 9,
   },
-
   membershipButton: {
     backgroundColor: COLORS.lime,
     borderRadius: 10,
@@ -303,13 +381,11 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     marginTop: 21,
   },
-
   membershipButtonText: {
     color: COLORS.background,
     fontSize: 12,
     fontWeight: '800',
   },
-
   paymentCard: {
     backgroundColor: COLORS.card,
     borderRadius: 14,
@@ -318,12 +394,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     marginBottom: 12,
   },
-
   paymentTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-
   paymentIcon: {
     width: 42,
     height: 42,
@@ -332,52 +406,70 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   paymentInfo: {
     flex: 1,
     marginLeft: 11,
   },
-
   planName: {
     color: COLORS.white,
     fontSize: 13,
     fontWeight: '700',
   },
-
   paymentDate: {
     color: COLORS.muted,
     fontSize: 11,
     marginTop: 5,
   },
-
   paymentAmount: {
     color: COLORS.lime,
     fontSize: 15,
     fontWeight: '800',
   },
-
   paymentDivider: {
     height: 1,
     backgroundColor: COLORS.border,
     marginVertical: 13,
   },
-
   paymentBottomRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-
   paymentMethod: {
     color: COLORS.muted,
     fontSize: 11,
+    flex: 1,
   },
-
   paymentStatus: {
-    color: COLORS.lime,
     fontSize: 11,
     fontWeight: '700',
+    textTransform: 'capitalize',
   },
-
+  messageContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    gap: 14,
+  },
+  messageText: {
+    color: COLORS.muted,
+    fontSize: 14,
+  },
+  errorText: {
+    color: COLORS.red,
+    textAlign: 'center',
+    fontSize: 14,
+  },
+  retryButton: {
+    borderWidth: 1,
+    borderColor: COLORS.lime,
+    borderRadius: 10,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    marginTop: 16,
+  },
+  retryButtonText: {
+    color: COLORS.lime,
+    fontWeight: '700',
+  },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -389,7 +481,6 @@ const styles = StyleSheet.create({
     padding: 15,
     marginTop: 23,
   },
-
   infoText: {
     flex: 1,
     color: COLORS.muted,

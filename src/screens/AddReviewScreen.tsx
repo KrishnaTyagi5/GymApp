@@ -1,7 +1,6 @@
 
 import React, {useState} from 'react';
 import {
-  Alert,
   StyleSheet,
   Text,
   TextInput,
@@ -15,11 +14,15 @@ import {Star, ArrowLeft} from 'lucide-react-native';
 
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../types/navigationTypes';
+import {submitReview} from '../services/reviewService';
+import CustomAlert from '../components/CustomAlert';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
   'AddReview'
 >;
+
+type AlertType = 'success' | 'error' | 'warning' | 'info';
 
 const COLORS = {
   background: '#111813',
@@ -36,31 +39,78 @@ function AddReviewScreen({navigation}: Props) {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<AlertType>('info');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [returnToReviews, setReturnToReviews] = useState(false);
+
+  const showCustomAlert = (
+    type: AlertType,
+    title: string,
+    message: string,
+    navigateAfterClose = false,
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setReturnToReviews(navigateAfterClose);
+    setAlertVisible(true);
+  };
+
+  const closeAlert = () => {
+    setAlertVisible(false);
+
+    if (returnToReviews) {
+      setReturnToReviews(false);
+      navigation.goBack();
+    }
+  };
+
   const handleSubmitReview = async () => {
     if (rating === 0) {
-      Alert.alert('Rating Required', 'Please select a star rating.');
+      showCustomAlert(
+        'warning',
+        'Rating Required',
+        'Please select a star rating.',
+      );
       return;
     }
 
     if (!comment.trim()) {
-      Alert.alert('Review Required', 'Please write your review.');
+      showCustomAlert(
+        'warning',
+        'Review Required',
+        'Please write your review.',
+      );
       return;
     }
 
     try {
       setSubmitting(true);
 
-      // TODO: Connect the Submit Review API here.
-      // Expected request data: { rating, comment }
+      const response = await submitReview({
+        rating,
+        comment: comment.trim(),
+      });
 
-      Alert.alert(
-        'API Not Connected',
-        'The review submission API has not been connected yet.',
+      showCustomAlert(
+        'success',
+        'Review Submitted',
+        response?.message || 'Your review has been submitted successfully.',
+        true,
       );
-    } catch (error) {
-      Alert.alert(
-        'Error',
-        'Unable to submit your review. Please try again.',
+    } catch (error: any) {
+      console.log(
+        'Submit review error:',
+        error?.response?.data || error?.message || error,
+      );
+
+      showCustomAlert(
+        'error',
+        'Submission Failed',
+        error?.response?.data?.message ||
+          'Unable to submit your review. Please try again.',
       );
     } finally {
       setSubmitting(false);
@@ -76,8 +126,7 @@ function AddReviewScreen({navigation}: Props) {
       extraScrollHeight={50}
       keyboardOpeningTime={250}
       keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
+      showsVerticalScrollIndicator={false}>
       <View style={styles.formContainer}>
         <TouchableOpacity
           style={styles.backButton}
@@ -159,6 +208,16 @@ function AddReviewScreen({navigation}: Props) {
           </TouchableOpacity>
         </View>
       </View>
+
+      <CustomAlert
+        visible={alertVisible}
+        type={alertType}
+        title={alertTitle}
+        message={alertMessage}
+        buttonText="OK"
+        onButtonPress={closeAlert}
+        onClose={closeAlert}
+      />
     </KeyboardAwareScrollView>
   );
 }
@@ -170,32 +229,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-
   scrollContainer: {
     flexGrow: 1,
     paddingHorizontal: 22,
     paddingTop: 25,
     paddingBottom: 40,
   },
-
   formContainer: {
     width: '100%',
   },
-
   backButton: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     marginBottom: 25,
   },
-
   backText: {
     color: COLORS.lime,
     fontSize: 15,
     marginLeft: 8,
     fontWeight: '600',
   },
-
   heading: {
     color: COLORS.lime,
     fontSize: 28,
@@ -203,14 +257,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 8,
   },
-
   subtitle: {
     color: COLORS.white,
     fontSize: 14,
     textAlign: 'center',
     marginBottom: 28,
   },
-
   reviewCard: {
     backgroundColor: COLORS.card,
     borderRadius: 16,
@@ -218,33 +270,28 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: 20,
   },
-
   sectionHeading: {
     color: COLORS.white,
     fontSize: 17,
     fontWeight: 'bold',
     marginBottom: 16,
   },
-
   starsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10,
   },
-
   starButton: {
     paddingHorizontal: 5,
     paddingVertical: 8,
   },
-
   ratingText: {
     color: COLORS.lime,
     fontSize: 14,
     textAlign: 'center',
     marginBottom: 30,
   },
-
   commentInput: {
     minHeight: 150,
     backgroundColor: COLORS.input,
@@ -256,14 +303,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 8,
   },
-
   characterCount: {
     color: COLORS.muted,
     fontSize: 12,
     textAlign: 'right',
     marginBottom: 20,
   },
-
   submitButton: {
     backgroundColor: COLORS.lime,
     paddingVertical: 15,
@@ -272,11 +317,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 5,
   },
-
   disabledButton: {
     opacity: 0.6,
   },
-
   submitButtonText: {
     color: COLORS.background,
     fontSize: 16,

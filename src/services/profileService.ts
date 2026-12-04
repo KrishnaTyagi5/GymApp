@@ -1,7 +1,7 @@
 
 import api from './api';
+import {removeAccessToken} from './authStorage';
 
-// Endpoint paths to be matched with your friends' backend API.
 const PROFILE_ENDPOINTS = {
   details: '/api/user/profile',
   update: '/api/user/profile',
@@ -19,6 +19,7 @@ export const updateUserProfile = async (profileData: object) => {
     PROFILE_ENDPOINTS.update,
     profileData,
   );
+
   return response.data;
 };
 
@@ -27,10 +28,15 @@ export const changeUserPassword = async (passwordData: object) => {
     PROFILE_ENDPOINTS.changePassword,
     passwordData,
   );
+
   return response.data;
 };
 
 export const logoutUser = async () => {
-  const response = await api.post(PROFILE_ENDPOINTS.logout);
-  return response.data;
+  try {
+    const response = await api.post(PROFILE_ENDPOINTS.logout);
+    return response.data;
+  } finally {
+    await removeAccessToken();
+  }
 };

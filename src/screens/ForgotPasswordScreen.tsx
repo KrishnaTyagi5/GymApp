@@ -1,10 +1,6 @@
 
-import React, { useState } from 'react';
+import React, {useState} from 'react';
 import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -13,75 +9,101 @@ import {
   View,
 } from 'react-native';
 
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+import {NativeStackScreenProps} from '@react-navigation/native-stack';
+
 import {RootStackParamList} from '../types/navigationTypes';
+import CustomAlert from '../components/CustomAlert';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
   'ForgotPassword'
 >;
 
-const ForgotPasswordScreen = ({ navigation }: Props) => {
+type AlertType = 'success' | 'error' | 'warning' | 'info';
+
+const ForgotPasswordScreen = ({navigation}: Props) => {
   const [email, setEmail] = useState('');
 
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<AlertType>('info');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+
+  const showCustomAlert = (
+    type: AlertType,
+    title: string,
+    message: string,
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertVisible(true);
+  };
+
   const handleSendResetLink = async () => {
-  const cleanEmail = email.trim();
+    const cleanEmail = email.trim();
 
-  if (!cleanEmail) {
-    Alert.alert(
-      'Missing Email',
-      'Please enter your registered email address.',
-    );
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      'https://gymweb-api.onrender.com/api/user/forgot-password',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: cleanEmail,
-        }),
-      },
-    );
-
-    const data = await response.json();
-
-    if (response.ok) {
-      Alert.alert(
-        'Success',
-        data.message || 'Password reset instructions have been sent to your email.',
+    if (!cleanEmail) {
+      showCustomAlert(
+        'warning',
+        'Missing Email',
+        'Please enter your registered email address.',
       );
-    } else {
-      Alert.alert(
-        'Error',
-        data.message || 'Unable to process your request.',
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        'https://gymweb-api.onrender.com/api/user/forgot-password',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: cleanEmail,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (response.ok) {
+        showCustomAlert(
+          'success',
+          'Request Successful',
+          data.message ||
+            'Password reset instructions have been sent to your email.',
+        );
+      } else {
+        showCustomAlert(
+          'error',
+          'Unable to Process Request',
+          data.message || 'Unable to process your request.',
+        );
+      }
+    } catch (error) {
+      showCustomAlert(
+        'error',
+        'Network Error',
+        'Unable to connect to the server. Please try again.',
       );
     }
-  } catch (error) {
-    Alert.alert(
-      'Network Error',
-      'Unable to connect to the server. Please try again.',
-    );
-  }
-};
+  };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <ScrollView
+      <KeyboardAwareScrollView
         contentContainerStyle={styles.scrollContent}
+        enableOnAndroid
+        enableAutomaticScroll
+        extraScrollHeight={25}
+        keyboardOpeningTime={0}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+        showsVerticalScrollIndicator={false}>
         <View style={styles.iconCircle}>
           <Text style={styles.iconText}>?</Text>
         </View>
@@ -111,14 +133,17 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
           <TouchableOpacity
             style={styles.sendButton}
             onPress={handleSendResetLink}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.sendButtonText}>Send Temporary Password</Text>
+            activeOpacity={0.8}>
+            <Text style={styles.sendButtonText}>
+              Send Temporary Password
+            </Text>
           </TouchableOpacity>
 
           <View style={styles.noticeCard}>
             <Text style={styles.noticeText}>
-              NOTE - A secure password reset email containing a temporary password will be sent to your registered email address. Please check your inbox and spam folder.
+              NOTE - A secure password reset email containing a temporary
+              password will be sent to your registered email address. Please
+              check your inbox and spam folder.
             </Text>
           </View>
         </View>
@@ -126,14 +151,21 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.backButtonText}>
-            ← Back to Login
-          </Text>
+          activeOpacity={0.7}>
+          <Text style={styles.backButtonText}>← Back to Login</Text>
         </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+
+      <CustomAlert
+        visible={alertVisible}
+        type={alertType}
+        title={alertTitle}
+        message={alertMessage}
+        buttonText="OK"
+        onButtonPress={() => setAlertVisible(false)}
+        onClose={() => setAlertVisible(false)}
+      />
+    </View>
   );
 };
 

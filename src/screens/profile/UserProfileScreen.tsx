@@ -2,16 +2,13 @@
 import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {RootStackParamList} from '../../types/navigationTypes';
@@ -20,6 +17,7 @@ import {
   updateUserProfile,
   logoutUser,
 } from '../../services/profileService';
+import CustomAlert from '../../components/CustomAlert';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserProfile'>;
 
@@ -29,6 +27,8 @@ type ProfileData = {
   email: string;
   phone: string;
 };
+
+type AlertType = 'success' | 'error' | 'warning' | 'info';
 
 const COLORS = {
   background: '#111813',
@@ -52,12 +52,35 @@ const UserProfileScreen = ({navigation}: Props) => {
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
 
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<AlertType>('info');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [alertButtonText, setAlertButtonText] = useState('OK');
+  const [alertAction, setAlertAction] = useState<() => void>(() => {});
+
+  const showCustomAlert = (
+    type: AlertType,
+    title: string,
+    message: string,
+    buttonText: string = 'OK',
+    onButtonPress: () => void = () => setAlertVisible(false),
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertButtonText(buttonText);
+    setAlertAction(() => onButtonPress);
+    setAlertVisible(true);
+  };
+
   const loadProfile = async () => {
     try {
       setLoading(true);
 
       const response = await getUserProfile();
-      const user = response?.user ?? response;
+
+      const user = response?.data ?? response?.user ?? response;
 
       setProfile({
         firstName: user?.firstName ?? '',
@@ -66,7 +89,8 @@ const UserProfileScreen = ({navigation}: Props) => {
         phone: user?.phone ?? user?.mobileNo ?? '',
       });
     } catch (error) {
-      Alert.alert(
+      showCustomAlert(
+        'error',
         'Unable to Load Profile',
         'Please check your connection and try again.',
       );
@@ -81,7 +105,11 @@ const UserProfileScreen = ({navigation}: Props) => {
 
   const handleSaveProfile = async () => {
     if (!profile.firstName.trim()) {
-      Alert.alert('Missing Information', 'First name is required.');
+      showCustomAlert(
+        'warning',
+        'Missing Information',
+        'First name is required.',
+      );
       return;
     }
 
@@ -97,34 +125,45 @@ const UserProfileScreen = ({navigation}: Props) => {
 
       setEditing(false);
 
-      Alert.alert('Success', 'Your profile has been updated.');
+      showCustomAlert(
+        'success',
+        'Success',
+        'Your profile has been updated.',
+      );
     } catch (error) {
-      Alert.alert('Update Failed', 'Unable to update your profile.');
+      showCustomAlert(
+        'error',
+        'Update Failed',
+        'Unable to update your profile.',
+      );
     } finally {
       setSaving(false);
     }
   };
 
+  const confirmLogout = async () => {
+    setAlertVisible(false);
+
+    try {
+      await logoutUser();
+    } catch (error) {
+      // Continue to Welcome even if the logout API fails.
+    } finally {
+      navigation.reset({
+        index: 0,
+        routes: [{name: 'Welcome'}],
+      });
+    }
+  };
+
   const handleLogout = () => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      {text: 'Cancel', style: 'cancel'},
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await logoutUser();
-          } catch (error) {
-            // Continue to Welcome even if the logout API fails.
-          } finally {
-            navigation.reset({
-              index: 0,
-              routes: [{name: 'Welcome'}],
-            });
-          }
-        },
-      },
-    ]);
+    showCustomAlert(
+      'warning',
+      'Logout',
+      'Are you sure you want to logout from Fitness Club?',
+      'Logout',
+      confirmLogout,
+    );
   };
 
   const updateField = (
@@ -169,11 +208,13 @@ const UserProfileScreen = ({navigation}: Props) => {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
+    <View style={styles.container}>
+      <KeyboardAwareScrollView
         contentContainerStyle={styles.scrollContent}
+        enableOnAndroid
+        enableAutomaticScroll
+        extraScrollHeight={25}
+        keyboardOpeningTime={0}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         {/* Header */}
@@ -288,8 +329,19 @@ const UserProfileScreen = ({navigation}: Props) => {
         </Pressable>
 
         <Text style={styles.footerText}>Fitness Club</Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
+
+      {/* Custom Alert */}
+      <CustomAlert
+        visible={alertVisible}
+        type={alertType}
+        title={alertTitle}
+        message={alertMessage}
+        buttonText={alertButtonText}
+        onButtonPress={alertAction}
+        onClose={() => setAlertVisible(false)}
+      />
+    </View>
   );
 };
 

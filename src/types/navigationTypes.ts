@@ -14,6 +14,7 @@ export type RootStackParamList = {
 
   // Membership
   Membership: undefined;
+  CurrentMembership: undefined;
   MembershipHistory: undefined;
 
   Payment: {

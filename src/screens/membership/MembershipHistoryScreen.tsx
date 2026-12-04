@@ -1,6 +1,7 @@
 
 import React, {useEffect, useState} from 'react';
 import {
+  Alert,
   ActivityIndicator,
   Pressable,
   ScrollView,
@@ -21,13 +22,13 @@ type Props = NativeStackScreenProps<
 >;
 
 type MembershipRecord = {
-  id: string;
-  name: string;
-  durationInMonths: number;
-  price: number;
-  startDate: string;
-  endDate: string;
-  status: string;
+  id?: string;
+  name?: string;
+  durationInMonths?: number;
+  price?: number;
+  startDate?: string;
+  endDate?: string;
+  status?: string;
 };
 
 const COLORS = {
@@ -52,18 +53,20 @@ const MembershipHistoryScreen = ({navigation}: Props) => {
 
       const response = await getMembershipHistory();
 
-      // The backend can return an array directly
-      // or an array inside "memberships" or "history".
-      const records = Array.isArray(response)
-        ? response
-        : response?.memberships ?? response?.history;
+      // Backend returns payment records inside response.data.
+      const records = response?.data;
 
       if (!Array.isArray(records)) {
-        throw new Error('Invalid membership history response.');
+        throw new Error('Invalid payment history response.');
       }
 
       setHistory(records);
-    } catch (err) {
+    } catch (err: any) {
+      console.log(
+        'Membership History API error:',
+        err?.response?.data ?? err?.message ?? err,
+      );
+
       setError(
         'Unable to load membership history. Please try again.',
       );
@@ -76,7 +79,7 @@ const MembershipHistoryScreen = ({navigation}: Props) => {
     loadHistory();
   }, []);
 
-  const formatDate = (date: string) => {
+  const formatDate = (date?: string) => {
     if (!date) {
       return 'Not available';
     }
@@ -94,20 +97,25 @@ const MembershipHistoryScreen = ({navigation}: Props) => {
     });
   };
 
-  const formatPrice = (price: number) => {
+  const formatPrice = (price?: number) => {
+    if (price === undefined || price === null || !Number.isFinite(Number(price))) {
+      return 'Not available';
+    }
+
     return `₹${Number(price).toLocaleString('en-IN')}`;
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status?: string) => {
     const normalizedStatus = status?.toLowerCase();
 
-    if (normalizedStatus === 'active') {
+    if (normalizedStatus === 'active' || normalizedStatus === 'success') {
       return COLORS.lime;
     }
 
     if (
       normalizedStatus === 'expired' ||
-      normalizedStatus === 'cancelled'
+      normalizedStatus === 'cancelled' ||
+      normalizedStatus === 'failed'
     ) {
       return COLORS.red;
     }
@@ -133,7 +141,6 @@ const MembershipHistoryScreen = ({navigation}: Props) => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-
         <Text style={styles.heading}>Your Memberships</Text>
 
         <Text style={styles.subtitle}>
@@ -185,20 +192,24 @@ const MembershipHistoryScreen = ({navigation}: Props) => {
 
         {!isLoading &&
           error === '' &&
-          history.map(record => (
-            <View key={record.id} style={styles.historyCard}>
+          history.map((record, index) => (
+            <View
+              key={record.id ?? String(index)}
+              style={styles.historyCard}>
               <View style={styles.cardTopRow}>
                 <View style={styles.planInfo}>
                   <Text style={styles.planName}>
-                    {record.name}
+                    {record.name || 'Membership'}
                   </Text>
 
-                  <Text style={styles.durationText}>
-                    {record.durationInMonths}{' '}
-                    {record.durationInMonths === 1
-                      ? 'Month'
-                      : 'Months'}
-                  </Text>
+                  {record.durationInMonths ? (
+                    <Text style={styles.durationText}>
+                      {record.durationInMonths}{' '}
+                      {record.durationInMonths === 1
+                        ? 'Month'
+                        : 'Months'}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <Text
@@ -206,7 +217,7 @@ const MembershipHistoryScreen = ({navigation}: Props) => {
                     styles.statusText,
                     {color: getStatusColor(record.status)},
                   ]}>
-                  {record.status}
+                  {record.status || 'Not available'}
                 </Text>
               </View>
 

@@ -1,7 +1,6 @@
 
 import React, {useRef, useState} from 'react';
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -17,8 +16,12 @@ import {Eye, EyeOff} from 'lucide-react-native';
 
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../types/navigationTypes';
+import CustomAlert from '../components/CustomAlert';
+import {saveAccessToken} from '../services/authStorage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserLogin'>;
+
+type AlertType = 'success' | 'error' | 'warning' | 'info';
 
 function UserLoginScreen({navigation}: Props) {
   const [email, setEmail] = useState('');
@@ -26,13 +29,40 @@ function UserLoginScreen({navigation}: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Reference to the actual TextInput instance
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<AlertType>('info');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [alertButtonText, setAlertButtonText] = useState('OK');
+  const [alertAction, setAlertAction] = useState<() => void>(() => {});
+
   const passwordInputRef =
     useRef<React.ElementRef<typeof TextInput>>(null);
 
+  const showCustomAlert = (
+    type: AlertType,
+    title: string,
+    message: string,
+    buttonText: string = 'OK',
+    onPress?: () => void,
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertButtonText(buttonText);
+    setAlertAction(() => onPress || (() => setAlertVisible(false)));
+    setAlertVisible(true);
+  };
+
+  const handleAlertButtonPress = () => {
+    setAlertVisible(false);
+    alertAction();
+  };
+
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert(
+      showCustomAlert(
+        'warning',
         'Missing Details',
         'Please enter your email and password.',
       );
@@ -67,7 +97,8 @@ function UserLoginScreen({navigation}: Props) {
       }
 
       if (!response.ok) {
-        Alert.alert(
+        showCustomAlert(
+          'error',
           'Login Failed',
           data.message || 'Unable to login.',
         );
@@ -77,31 +108,38 @@ function UserLoginScreen({navigation}: Props) {
       const accessToken = data.data?.accessToken;
 
       if (!accessToken) {
-        Alert.alert(
+        showCustomAlert(
+          'error',
           'Login Error',
           'The server did not return an access token.',
         );
         return;
       }
 
-      Alert.alert(
-        'Login Successful',
+      // Save the access token before navigating to the dashboard.
+      await saveAccessToken(accessToken);
+
+      showCustomAlert(
+        'success',
+        'Login Successful!',
         data.message || 'Welcome back to Fitness Club!',
-        [
-          {
-            text: 'Continue',
-            onPress: () => navigation.replace('UserDashboard'),
-          },
-        ],
+        'Continue',
+        () => navigation.replace('UserDashboard'),
       );
-    } catch (error) {
-      Alert.alert(
-        'Connection Error',
-        'Could not connect to the server. Please try again.',
+    } 
+     catch (error: any) {
+      console.log('LOGIN ERROR DETAILS:', error);
+      console.log('LOGIN ERROR MESSAGE:', error?.message);
+
+      showCustomAlert(
+        'error',
+        'Login Error',
+        error?.message || 'Unable to complete login. Please try again.',
       );
     } finally {
       setLoading(false);
     }
+
   };
 
   return (
@@ -191,6 +229,16 @@ function UserLoginScreen({navigation}: Props) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <CustomAlert
+        visible={alertVisible}
+        type={alertType}
+        title={alertTitle}
+        message={alertMessage}
+        buttonText={alertButtonText}
+        onButtonPress={handleAlertButtonPress}
+        onClose={() => setAlertVisible(false)}
+      />
     </KeyboardAvoidingView>
   );
 }

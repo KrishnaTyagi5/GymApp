@@ -1,5 +1,5 @@
 
-import React, {useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,9 @@ import {
   Pressable,
   StatusBar,
   Modal,
-  Alert,
+  ActivityIndicator,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 
 import {
@@ -28,9 +29,12 @@ import {
   ArrowRight,
   Star,
   MessageSquareText,
+  RefreshCw,
 } from 'lucide-react-native';
 
 import {logoutUser} from '../services/profileService';
+import {getCurrentMembership} from '../services/membershipService';
+import CustomAlert from '../components/CustomAlert';
 
 const COLORS = {
   background: '#111813',
@@ -42,11 +46,87 @@ const COLORS = {
   danger: '#FF6B6B',
 };
 
+type AlertType = 'success' | 'error' | 'warning' | 'info';
+
+type MembershipInfo = {
+  membershipPlan: string;
+  membershipStatus: string;
+  membershipStartDate?: string;
+};
+
 const UserDashboardScreen = ({navigation}: any) => {
   const [profileMenuVisible, setProfileMenuVisible] = useState(false);
 
-  // Dashboard data
-  const membershipStatus = 'Not Purchased';
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<AlertType>('info');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [alertButtonText, setAlertButtonText] = useState('OK');
+  const [alertAction, setAlertAction] = useState<() => void>(() => {});
+
+  // Membership API states
+  const [membership, setMembership] = useState<MembershipInfo | null>(null);
+  const [membershipLoading, setMembershipLoading] = useState(true);
+  const [membershipError, setMembershipError] = useState(false);
+
+  const loadMembership = async () => {
+    try {
+      setMembershipLoading(true);
+      setMembershipError(false);
+
+      const response = await getCurrentMembership();
+      const membershipData = response?.data;
+
+      if (!membershipData || !membershipData.membershipStatus) {
+        setMembership(null);
+        return;
+      }
+
+      setMembership({
+        membershipPlan: membershipData.membershipPlan ?? '',
+        membershipStatus: membershipData.membershipStatus,
+        membershipStartDate: membershipData.membershipStartDate,
+      });
+    } catch (error: any) {
+      console.log(
+        'Current Membership API error:',
+        error?.response?.data ?? error?.message ?? error,
+      );
+
+      setMembershipError(true);
+    } finally {
+      setMembershipLoading(false);
+    }
+  };
+
+  // Refresh membership whenever dashboard becomes active.
+  useFocusEffect(
+    useCallback(() => {
+      loadMembership();
+    }, []),
+  );
+
+  const membershipStatus = membership?.membershipStatus ?? 'Not Purchased';
+  const normalizedStatus = membershipStatus.toLowerCase();
+
+  const hasMembership =
+    !!membership &&
+    (normalizedStatus === 'active' || normalizedStatus === 'expired');
+
+  const membershipStatusText =
+    normalizedStatus === 'active'
+      ? 'Active'
+      : normalizedStatus === 'expired'
+        ? 'Expired'
+        : membershipStatus;
+
+  const membershipDescription =
+    normalizedStatus === 'active'
+      ? `${membership?.membershipPlan || 'Membership'} plan is currently active.`
+      : normalizedStatus === 'expired'
+        ? 'Your membership has expired. Renew it to continue your fitness journey.'
+        : 'You do not have an active membership yet.';
+
   const latestAnnouncement =
     'Welcome to Fitness Club! Stay consistent with your fitness journey.';
 
@@ -54,32 +134,48 @@ const UserDashboardScreen = ({navigation}: any) => {
     navigation.navigate(screenName);
   };
 
-  // Logout
+  const showCustomAlert = (
+    type: AlertType,
+    title: string,
+    message: string,
+    buttonText: string,
+    onButtonPress: () => void,
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertButtonText(buttonText);
+    setAlertAction(() => onButtonPress);
+    setAlertVisible(true);
+  };
+
+  // Confirmed logout
+  const confirmLogout = async () => {
+    setAlertVisible(false);
+
+    try {
+      await logoutUser();
+    } catch (error) {
+      console.log('Logout API error:', error);
+    } finally {
+      navigation.reset({
+        index: 0,
+        routes: [{name: 'Welcome'}],
+      });
+    }
+  };
+
+  // Logout confirmation
   const handleLogout = () => {
     setProfileMenuVisible(false);
 
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      {
-        text: 'Cancel',
-        style: 'cancel',
-      },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await logoutUser();
-          } catch (error) {
-            console.log('Logout API error:', error);
-          } finally {
-            navigation.reset({
-              index: 0,
-              routes: [{name: 'Welcome'}],
-            });
-          }
-        },
-      },
-    ]);
+    showCustomAlert(
+      'warning',
+      'Logout',
+      'Are you sure you want to logout from Fitness Club?',
+      'Logout',
+      confirmLogout,
+    );
   };
 
   const quickAccessItems = [
@@ -138,21 +234,76 @@ const UserDashboardScreen = ({navigation}: any) => {
               <CreditCard size={21} color={COLORS.lime} />
             </View>
 
-            <Text style={styles.membershipStatus}>{membershipStatus}</Text>
+            {membershipLoading ? (
+              <View style={styles.membershipLoading}>
+                <ActivityIndicator size="small" color={COLORS.lime} />
+                <Text style={styles.loadingText}>
+                  Loading membership...
+                </Text>
+              </View>
+            ) : membershipError ? (
+              <View>
+                <Text style={styles.membershipStatus}>Unable to Load</Text>
+                <Text style={styles.cardDescription}>
+                  We could not fetch your membership details.
+                </Text>
 
-            <Text style={styles.cardDescription}>
-              {membershipStatus === 'Not Purchased'
-                ? 'You do not have an active membership yet.'
-                : 'Check your current membership details.'}
-            </Text>
+                <Pressable
+                  style={styles.retryButton}
+                  onPress={loadMembership}>
+                  <RefreshCw size={15} color={COLORS.lime} />
+                  <Text style={styles.retryButtonText}>Try Again</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.membershipStatus}>
+                  {membershipStatusText}
+                </Text>
+
+                {membership?.membershipPlan ? (
+                  <Text style={styles.planName}>
+                    {membership.membershipPlan} Plan
+                  </Text>
+                ) : null}
+
+                <Text style={styles.cardDescription}>
+                  {membershipDescription}
+                </Text>
+              </>
+            )}
+
+            {hasMembership ? (
+              <Pressable
+                style={styles.primaryButton}
+                onPress={() => openScreen('CurrentMembership')}>
+                <Text style={styles.primaryButtonText}>
+                  View Membership Details
+                </Text>
+                <ArrowRight size={17} color={COLORS.background} />
+              </Pressable>
+            ) : (
+              <Pressable
+                style={[styles.primaryButton, styles.disabledButton]}
+                disabled>
+                <Text
+                  style={[
+                    styles.primaryButtonText,
+                    styles.disabledButtonText,
+                  ]}>
+                  View Membership Details
+                </Text>
+                <ArrowRight size={17} color={COLORS.muted} />
+              </Pressable>
+            )}
 
             <Pressable
-              style={styles.primaryButton}
+              style={styles.outlineButton}
               onPress={() => openScreen('Membership')}>
-              <Text style={styles.primaryButtonText}>
+              <Text style={styles.outlineButtonText}>
                 Explore Membership Plans
               </Text>
-              <ArrowRight size={17} color={COLORS.background} />
+              <ArrowRight size={16} color={COLORS.lime} />
             </Pressable>
           </View>
 
@@ -347,6 +498,17 @@ const UserDashboardScreen = ({navigation}: any) => {
           </View>
         </View>
       </Modal>
+
+      {/* Custom Logout Confirmation */}
+      <CustomAlert
+        visible={alertVisible}
+        type={alertType}
+        title={alertTitle}
+        message={alertMessage}
+        buttonText={alertButtonText}
+        onButtonPress={alertAction}
+        onClose={() => setAlertVisible(false)}
+      />
     </SafeAreaView>
   );
 };
@@ -429,11 +591,46 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
 
+  planName: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 5,
+  },
+
   cardDescription: {
     color: COLORS.muted,
     fontSize: 12,
     lineHeight: 19,
     marginTop: 6,
+  },
+
+  membershipLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 22,
+    marginBottom: 10,
+    gap: 10,
+  },
+
+  loadingText: {
+    color: COLORS.muted,
+    fontSize: 12,
+  },
+
+  retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    marginTop: 12,
+    paddingVertical: 8,
+  },
+
+  retryButtonText: {
+    color: COLORS.lime,
+    fontSize: 12,
+    fontWeight: '700',
   },
 
   primaryButton: {
@@ -452,6 +649,34 @@ const styles = StyleSheet.create({
     color: COLORS.background,
     fontSize: 13,
     fontWeight: '800',
+  },
+
+  disabledButton: {
+    backgroundColor: '#354036',
+    opacity: 0.55,
+  },
+
+  disabledButtonText: {
+    color: COLORS.muted,
+  },
+
+  outlineButton: {
+    borderWidth: 1,
+    borderColor: COLORS.lime,
+    borderRadius: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+
+  outlineButtonText: {
+    color: COLORS.lime,
+    fontSize: 12,
+    fontWeight: '700',
   },
 
   trainersCard: {
@@ -475,25 +700,6 @@ const styles = StyleSheet.create({
     color: COLORS.lime,
     fontSize: 20,
     fontWeight: '800',
-  },
-
-  outlineButton: {
-    borderWidth: 1,
-    borderColor: COLORS.lime,
-    borderRadius: 9,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    marginTop: 17,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-
-  outlineButtonText: {
-    color: COLORS.lime,
-    fontSize: 12,
-    fontWeight: '700',
   },
 
   section: {

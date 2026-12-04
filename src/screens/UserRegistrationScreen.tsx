@@ -1,7 +1,6 @@
 
 import React, {useState} from 'react';
 import {
-  Alert,
   Image,
   StyleSheet,
   Text,
@@ -15,11 +14,14 @@ import {Eye, EyeOff} from 'lucide-react-native';
 
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../types/navigationTypes';
+import CustomAlert from '../components/CustomAlert';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
   'UserRegistration'
 >;
+
+type AlertType = 'success' | 'error' | 'warning' | 'info';
 
 function UserRegistrationScreen({navigation}: Props) {
   const [firstName, setFirstName] = useState('');
@@ -33,6 +35,33 @@ function UserRegistrationScreen({navigation}: Props) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<AlertType>('info');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [alertButtonText, setAlertButtonText] = useState('OK');
+  const [alertAction, setAlertAction] = useState<() => void>(() => {});
+
+  const showCustomAlert = (
+    type: AlertType,
+    title: string,
+    message: string,
+    buttonText: string = 'OK',
+    onPress?: () => void,
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertButtonText(buttonText);
+    setAlertAction(() => onPress || (() => setAlertVisible(false)));
+    setAlertVisible(true);
+  };
+
+  const handleAlertButtonPress = () => {
+    setAlertVisible(false);
+    alertAction();
+  };
+
   const handleRegister = async () => {
     if (
       !firstName.trim() ||
@@ -42,19 +71,28 @@ function UserRegistrationScreen({navigation}: Props) {
       !password ||
       !confirmPassword
     ) {
-      Alert.alert('Missing Details', 'Please fill in all the fields.');
+      showCustomAlert(
+        'warning',
+        'Missing Details',
+        'Please fill in all the fields.',
+      );
       return;
     }
 
     // Validate email
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      showCustomAlert(
+        'warning',
+        'Invalid Email',
+        'Please enter a valid email address.',
+      );
       return;
     }
 
     // Validate mobile number
     if (!/^\d{10}$/.test(mobile.trim())) {
-      Alert.alert(
+      showCustomAlert(
+        'warning',
         'Invalid Mobile Number',
         'Please enter a valid 10-digit mobile number.',
       );
@@ -63,7 +101,8 @@ function UserRegistrationScreen({navigation}: Props) {
 
     // Validate password
     if (password.length < 6) {
-      Alert.alert(
+      showCustomAlert(
+        'warning',
         'Weak Password',
         'Password must contain at least 6 characters.',
       );
@@ -72,7 +111,8 @@ function UserRegistrationScreen({navigation}: Props) {
 
     // Validate confirm password
     if (password !== confirmPassword) {
-      Alert.alert(
+      showCustomAlert(
+        'warning',
         'Password Mismatch',
         'Password and Confirm Password do not match.',
       );
@@ -110,25 +150,24 @@ function UserRegistrationScreen({navigation}: Props) {
       }
 
       if (!response.ok) {
-        Alert.alert(
+        showCustomAlert(
+          'error',
           'Registration Failed',
           data.message || 'Unable to create your account.',
         );
         return;
       }
 
-      Alert.alert(
-        'Registration Successful',
+      showCustomAlert(
+        'success',
+        'Registration Successful!',
         data.message || 'Your account has been created successfully.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => navigation.replace('UserDashboard'),
-          },
-        ],
+        'Continue',
+        () => navigation.replace('UserDashboard'),
       );
     } catch (error) {
-      Alert.alert(
+      showCustomAlert(
+        'error',
         'Connection Error',
         'Could not connect to the server. Please check your internet connection and try again.',
       );
@@ -147,7 +186,6 @@ function UserRegistrationScreen({navigation}: Props) {
       keyboardOpeningTime={250}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}>
-
       <View style={styles.formContainer}>
         <Image
           source={require('../assets/fitness logo.jpg')}
@@ -284,6 +322,16 @@ function UserRegistrationScreen({navigation}: Props) {
           </TouchableOpacity>
         </View>
       </View>
+
+      <CustomAlert
+        visible={alertVisible}
+        type={alertType}
+        title={alertTitle}
+        message={alertMessage}
+        buttonText={alertButtonText}
+        onButtonPress={handleAlertButtonPress}
+        onClose={() => setAlertVisible(false)}
+      />
     </KeyboardAwareScrollView>
   );
 }

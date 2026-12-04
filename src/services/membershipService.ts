@@ -1,13 +1,12 @@
 
 import api from './api';
 
-// These endpoint paths will be matched with your friends' backend routes.
 const MEMBERSHIP_ENDPOINTS = {
-  plans: '/api/memberships/plans',
-  current: '/api/memberships/current',
-  history: '/api/memberships/history',
-  purchase: '/api/memberships/purchase',
-  verifyPayment: '/api/payments/verify',
+  plans: '/api/user/membership-plans',
+  current: '/api/user/current-membership',
+  history: '/api/user/payment-history',
+  purchase: '/api/user/purchase-membership',
+  verifyPayment: '/api/user/verify-membership-payment',
 };
 
 export const getMembershipPlans = async () => {

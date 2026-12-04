@@ -1,5 +1,5 @@
 
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import {ArrowLeft, MessageSquareText, Star} from 'lucide-react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {RootStackParamList} from '../types/navigationTypes';
+import {getAllReviews} from '../services/reviewService';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reviews'>;
 
@@ -32,16 +33,56 @@ const COLORS = {
   white: '#FFFFFF',
   muted: '#A4AEA5',
   border: '#303B32',
+  red: '#FF7777',
 };
 
 const ReviewsScreen = ({navigation}: Props) => {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadReviews = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await getAllReviews();
+
+      const records = Array.isArray(response)
+        ? response
+        : response?.reviews ?? response?.data?.reviews ??
+          response?.data;
+
+      if (!Array.isArray(records)) {
+        throw new Error('Invalid reviews response.');
+      }
+
+      const formattedReviews: Review[] = records.map(
+        (item: any, index: number) => ({
+          id: String(item._id ?? item.id ?? index),
+          userName:
+            item.userName ??
+            item.user?.name ??
+            item.user?.firstName ??
+            'Fitness Club User',
+          rating: Number(item.rating ?? 0),
+          comment: item.comment ?? item.review ?? '',
+          date: item.date ?? item.createdAt ?? '',
+        }),
+      );
+
+      setReviews(formattedReviews);
+    } catch (err) {
+      console.log('Get reviews error:', err);
+      setError('Unable to load reviews. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    // TODO: Connect the Get All Reviews API here.
-    // The backend should return reviews submitted by all users.
-  }, []);
+    loadReviews();
+  }, [loadReviews]);
 
   const renderStars = (rating: number) => {
     return (
@@ -56,6 +97,24 @@ const ReviewsScreen = ({navigation}: Props) => {
         ))}
       </View>
     );
+  };
+
+  const formatDate = (date: string) => {
+    if (!date) {
+      return 'Date not available';
+    }
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return date;
+    }
+
+    return parsedDate.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   };
 
   return (
@@ -100,6 +159,16 @@ const ReviewsScreen = ({navigation}: Props) => {
               color={COLORS.lime}
               style={styles.loader}
             />
+          ) : error !== '' ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.errorText}>{error}</Text>
+
+              <Pressable
+                style={styles.retryButton}
+                onPress={loadReviews}>
+                <Text style={styles.retryButtonText}>Try Again</Text>
+              </Pressable>
+            </View>
           ) : reviews.length === 0 ? (
             <View style={styles.emptyCard}>
               <View style={styles.emptyIcon}>
@@ -131,7 +200,9 @@ const ReviewsScreen = ({navigation}: Props) => {
 
                   <View style={styles.userDetails}>
                     <Text style={styles.userName}>{review.userName}</Text>
-                    <Text style={styles.reviewDate}>{review.date}</Text>
+                    <Text style={styles.reviewDate}>
+                      {formatDate(review.date)}
+                    </Text>
                   </View>
                 </View>
 
@@ -317,6 +388,23 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     fontSize: 12,
     lineHeight: 19,
+  },
+  errorText: {
+    color: COLORS.red,
+    textAlign: 'center',
+    fontSize: 13,
+  },
+  retryButton: {
+    borderWidth: 1,
+    borderColor: COLORS.lime,
+    borderRadius: 10,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    marginTop: 16,
+  },
+  retryButtonText: {
+    color: COLORS.lime,
+    fontWeight: '700',
   },
 });
 

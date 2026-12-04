@@ -14,6 +14,7 @@ import UserDashboardScreen from '../screens/UserDashboardScreen';
 
 // Membership screens
 import MembershipScreen from '../screens/membership/MembershipScreen';
+import CurrentMembershipScreen from '../screens/membership/CurrentMembershipScreen';
 import MembershipHistoryScreen from '../screens/membership/MembershipHistoryScreen';
 import PaymentScreen from '../screens/membership/PaymentScreen';
 
@@ -71,6 +72,10 @@ const AppNavigator = () => {
 
       {/* Membership */}
       <Stack.Screen name="Membership" component={MembershipScreen} />
+      <Stack.Screen
+        name="CurrentMembership"
+        component={CurrentMembershipScreen}
+      />
       <Stack.Screen
         name="MembershipHistory"
         component={MembershipHistoryScreen}

@@ -22,6 +22,16 @@ type MembershipPlan = {
   name: string;
   durationInMonths: number;
   price: number;
+  description?: string;
+};
+
+type BackendMembershipPlan = {
+  _id: string;
+  planName: string;
+  durationDays: number;
+  price: number;
+  description?: string;
+  isActive: boolean;
 };
 
 const COLORS = {
@@ -55,17 +65,25 @@ const MembershipScreen = ({navigation}: Props) => {
 
       const response = await getMembershipPlans();
 
-      // The backend should return an array of membership plans.
-      // It may also return the array inside a "plans" property.
-      const receivedPlans = Array.isArray(response)
-        ? response
-        : response?.plans;
+      const receivedPlans: BackendMembershipPlan[] = response?.data;
 
       if (!Array.isArray(receivedPlans)) {
         throw new Error('Invalid membership plans response.');
       }
 
-      setPlans(receivedPlans);
+      const activePlans: MembershipPlan[] = receivedPlans
+        .filter(plan => plan.isActive === true)
+        .map(plan => ({
+          id: plan._id,
+          name: plan.planName,
+          durationInMonths: Math.round(
+            Number(plan.durationDays) / 30,
+          ),
+          price: Number(plan.price),
+          description: plan.description,
+        }));
+
+      setPlans(activePlans);
       setSelectedPlan(null);
     } catch (err) {
       setPlans([]);
@@ -84,7 +102,7 @@ const MembershipScreen = ({navigation}: Props) => {
 
   const getPlanForDuration = (duration: number) => {
     return plans.find(
-      plan => Number(plan.durationInMonths) === duration,
+      plan => plan.durationInMonths === duration,
     );
   };
 
@@ -94,11 +112,11 @@ const MembershipScreen = ({navigation}: Props) => {
     }
 
     navigation.navigate('Payment', {
-  planId: selectedPlan.id,
-  planName: selectedPlan.name,
-  durationInMonths: selectedPlan.durationInMonths,
-  amount: Number(selectedPlan.price),
-});
+      planId: selectedPlan.id,
+      planName: selectedPlan.name,
+      durationInMonths: selectedPlan.durationInMonths,
+      amount: Number(selectedPlan.price),
+    });
   };
 
   const formatPrice = (price: number) => {
@@ -123,7 +141,6 @@ const MembershipScreen = ({navigation}: Props) => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-
         <Text style={styles.heading}>Choose Your Plan</Text>
 
         <Text style={styles.subtitle}>
@@ -169,7 +186,6 @@ const MembershipScreen = ({navigation}: Props) => {
                       isSelected && styles.selectedPlanCard,
                       !plan && styles.unavailableCard,
                     ]}>
-
                     <View style={styles.planTopRow}>
                       <View>
                         <Text style={styles.planName}>

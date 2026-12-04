@@ -3,10 +3,8 @@ import React, {useEffect, useState} from 'react';
 
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,6 +14,7 @@ import {launchImageLibrary} from 'react-native-image-picker';
 import {ImagePlus, UserRound, Mail} from 'lucide-react-native';
 
 import {getUserProfile} from '../../services/profileService';
+import CustomAlert from '../../components/CustomAlert';
 
 const COLORS = {
   background: '#111813',
@@ -26,10 +25,29 @@ const COLORS = {
   border: '#303B32',
 };
 
+type AlertType = 'success' | 'error' | 'warning' | 'info';
+
 const UploadProfileImageScreen = () => {
   const [email, setEmail] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Custom alert states
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<AlertType>('info');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
+
+  const showCustomAlert = (
+    type: AlertType,
+    title: string,
+    message: string,
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertVisible(true);
+  };
 
   // Fetch the user's email from the Profile API.
   useEffect(() => {
@@ -53,8 +71,10 @@ const UploadProfileImageScreen = () => {
         }
       } catch (error) {
         console.log('Profile loading error:', error);
-        Alert.alert(
-          'Error',
+
+        showCustomAlert(
+          'error',
+          'Unable to Load Profile',
           'Unable to load your profile details. Please try again.',
         );
       } finally {
@@ -79,7 +99,8 @@ const UploadProfileImageScreen = () => {
       }
 
       if (result.errorCode) {
-        Alert.alert(
+        showCustomAlert(
+          'error',
           'Image Selection Failed',
           result.errorMessage || 'Unable to select an image.',
         );
@@ -93,79 +114,100 @@ const UploadProfileImageScreen = () => {
       }
     } catch (error) {
       console.log('Image picker error:', error);
-      Alert.alert('Error', 'Something went wrong while selecting the image.');
+
+      showCustomAlert(
+        'error',
+        'Image Selection Error',
+        'Something went wrong while selecting the image.',
+      );
     }
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}>
-        <Text style={styles.heading}>Upload Profile Image</Text>
+      <View style={styles.screenContainer}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}>
+          <Text style={styles.heading}>Upload Profile Image</Text>
 
-        <Text style={styles.subtitle}>
-          Manage your Fitness Club profile picture.
-        </Text>
-
-        <View style={styles.profileCard}>
-          <View style={styles.imageContainer}>
-            {imageUri ? (
-              <Image source={{uri: imageUri}} style={styles.profileImage} />
-            ) : (
-              <View style={styles.imagePlaceholder}>
-                <UserRound size={55} color={COLORS.accent} />
-              </View>
-            )}
-          </View>
-
-          <Text style={styles.imageTitle}>
-            {imageUri ? 'Image Selected' : 'Your Profile Picture'}
+          <Text style={styles.subtitle}>
+            Manage your Fitness Club profile picture.
           </Text>
 
-          <Text style={styles.imageSubtitle}>
-            {imageUri
-              ? 'You can choose another image if needed.'
-              : 'Choose a photo from your gallery.'}
-          </Text>
+          <View style={styles.profileCard}>
+            <View style={styles.imageContainer}>
+              {imageUri ? (
+                <Image source={{uri: imageUri}} style={styles.profileImage} />
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <UserRound size={55} color={COLORS.accent} />
+                </View>
+              )}
+            </View>
 
-          <Pressable style={styles.chooseButton} onPress={chooseImage}>
-            <ImagePlus size={19} color={COLORS.background} />
-            <Text style={styles.chooseButtonText}>
-              {imageUri ? 'Choose Another Image' : 'Choose Image'}
+            <Text style={styles.imageTitle}>
+              {imageUri ? 'Image Selected' : 'Your Profile Picture'}
             </Text>
-          </Pressable>
-        </View>
 
-        <View style={styles.detailsCard}>
+            <Text style={styles.imageSubtitle}>
+              {imageUri
+                ? 'You can choose another image if needed.'
+                : 'Choose a photo from your gallery.'}
+            </Text>
 
-
-          <Text style={styles.label}>Email Address</Text>
-
-          <View style={styles.emailContainer}>
-            <Mail size={19} color={COLORS.muted} />
-
-            {loading ? (
-              <ActivityIndicator
-                color={COLORS.accent}
-                style={styles.loader}
-              />
-            ) : (
-              <Text style={styles.emailText}>
-                {email || 'Email not available'}
+            <Pressable style={styles.chooseButton} onPress={chooseImage}>
+              <ImagePlus size={19} color={COLORS.background} />
+              <Text style={styles.chooseButtonText}>
+                {imageUri ? 'Choose Another Image' : 'Choose Image'}
               </Text>
-            )}
+            </Pressable>
           </View>
-        </View>
-      </ScrollView>
+
+          <View style={styles.detailsCard}>
+            <Text style={styles.label}>Email Address</Text>
+
+            <View style={styles.emailContainer}>
+              <Mail size={19} color={COLORS.muted} />
+
+              {loading ? (
+                <ActivityIndicator
+                  color={COLORS.accent}
+                  style={styles.loader}
+                />
+              ) : (
+                <Text style={styles.emailText}>
+                  {email || 'Email not available'}
+                </Text>
+              )}
+            </View>
+          </View>
+        </ScrollView>
+
+        {/* Custom Alert */}
+        <CustomAlert
+          visible={alertVisible}
+          type={alertType}
+          title={alertTitle}
+          message={alertMessage}
+          buttonText="OK"
+          onButtonPress={() => setAlertVisible(false)}
+          onClose={() => setAlertVisible(false)}
+        />
+      </View>
     </SafeAreaView>
   );
 };
+
+import {ScrollView} from 'react-native';
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
+  },
+  screenContainer: {
+    flex: 1,
   },
   container: {
     padding: 20,
